@@ -40,7 +40,6 @@ class AppTheme {
       onSecondary: Colors.black,
       onError: Colors.white,
       onSurface: Colors.white,
-      onBackground: Colors.white,
       tertiary: darkSuccessColor,
     ),
 
@@ -71,7 +70,6 @@ class AppTheme {
       onSecondary: Colors.white,
       onError: Colors.white,
       onSurface: lightTextColor,
-      onBackground: lightTextColor,
       tertiary: lightSuccessColor,
     ),
 
@@ -92,8 +90,8 @@ class AppTheme {
       headlineMedium: GoogleFonts.orbitron(fontSize: 24, fontWeight: FontWeight.w600, color: primaryColor),
       headlineSmall: GoogleFonts.orbitron(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
       bodyLarge: GoogleFonts.robotoMono(fontSize: 16, color: textColor),
-      bodyMedium: GoogleFonts.robotoMono(fontSize: 14, color: textColor.withOpacity(0.8)),
-      bodySmall: GoogleFonts.robotoMono(fontSize: 12, color: textColor.withOpacity(0.6)),
+      bodyMedium: GoogleFonts.robotoMono(fontSize: 14, color: textColor.withValues(alpha: 0.8)),
+      bodySmall: GoogleFonts.robotoMono(fontSize: 12, color: textColor.withValues(alpha: 0.6)),
       labelLarge: GoogleFonts.orbitron(fontSize: 16, fontWeight: FontWeight.w500, color: base.labelLarge?.color),
     );
   }
@@ -103,9 +101,9 @@ class AppTheme {
       elevation: 5,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: primaryColor.withOpacity(0.3), width: 1),
+        side: BorderSide(color: primaryColor.withValues(alpha: 0.3), width: 1),
       ),
-      shadowColor: primaryColor.withOpacity(0.2),
+      shadowColor: primaryColor.withValues(alpha: 0.2),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: cardColor, // Kart rengini burada belirtiyoruz
     );

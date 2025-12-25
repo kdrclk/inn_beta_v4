@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:myapp/models/sistem_log_model.dart';
+import 'package:myapp/services/firebase_service.dart';
+import 'package:myapp/screens/terminal_screen.dart';
 
 class LogTab extends StatefulWidget {
   const LogTab({super.key});
@@ -11,93 +13,139 @@ class LogTab extends StatefulWidget {
 }
 
 class _LogTabState extends State<LogTab> {
-  // Sahte log verileri
-  final List<SistemLog> _allLogs = [
-    SistemLog(id: '1', mesaj: 'Sistem başarıyla başlatıldı.', zaman: DateTime.now().subtract(const Duration(minutes: 2)), seviye: LogSeviyesi.success),
-    SistemLog(id: '2', mesaj: 'cihaz_001 bağlandı.', zaman: DateTime.now().subtract(const Duration(minutes: 1)), seviye: LogSeviyesi.info, cihazId: 'cihaz_001'),
-    SistemLog(id: '3', mesaj: 'cihaz_002 için sinyal gücü zayıf.', zaman: DateTime.now().subtract(const Duration(seconds: 45)), seviye: LogSeviyesi.warning, cihazId: 'cihaz_002'),
-    SistemLog(id: '4', mesaj: 'cihaz_003 veri gönderemedi.', zaman: DateTime.now().subtract(const Duration(seconds: 30)), seviye: LogSeviyesi.error, cihazId: 'cihaz_003'),
-    SistemLog(id: '5', mesaj: 'Veritabanı bağlantısı kuruldu.', zaman: DateTime.now().subtract(const Duration(seconds: 10)), seviye: LogSeviyesi.info),
-    SistemLog(id: '6', mesaj: 'cihaz_001 için yeni komut alındı: BAŞLAT.', zaman: DateTime.now(), seviye: LogSeviyesi.success, cihazId: 'cihaz_001'),
-  ];
-
-  final Set<LogSeviyesi> _selectedFilters = {};
-
-  List<SistemLog> get _filteredLogs {
-    if (_selectedFilters.isEmpty) {
-      return _allLogs;
-    }
-    return _allLogs.where((log) => _selectedFilters.contains(log.seviye)).toList();
-  }
+  final FirebaseService _firebaseService = FirebaseService();
+  bool _onlyErrors = false;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Column(
       children: [
-        _buildFilterChips(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Canlı Sistem Logları',
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+                FilterChip(
+                  label: const Text('Sadece Hatalar'),
+                  selected: _onlyErrors,
+                  onSelected: (val) {
+                    setState(() {
+                      _onlyErrors = val;
+                    });
+                  },
+                  backgroundColor: Colors.transparent,
+                  selectedColor: Colors.red.withValues(alpha: 0.2),
+                  checkmarkColor: Colors.red,
+                  side: BorderSide(
+                    color: _onlyErrors ? Colors.red : Colors.grey,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.terminal, color: Colors.green),
+                  tooltip: 'Canlı Terminal',
+                  onPressed: () {
+                    // Lazy import workaround or just ensure imports are top-level
+                    // Assuming TerminalScreen is imported.
+                    Navigator.push(context, MaterialPageRoute(builder: (c) => const TerminalScreen()));
+                  },
+                ),
+            ],
+          ),
+        ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(8.0),
-            itemCount: _filteredLogs.length,
-            itemBuilder: (context, index) {
-              final log = _filteredLogs[index];
-              return _buildLogTile(log);
+          child: StreamBuilder<List<SistemLog>>(
+            stream: _firebaseService.loglarStream,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (snapshot.hasError) {
+                return Center(child: Text('Hata: ${snapshot.error}'));
+              }
+
+              if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                return const Center(child: Text('Henüz log kaydı yok.'));
+              }
+
+              var logs = snapshot.data!;
+
+              if (_onlyErrors) {
+                logs = logs.where((log) => log.seviye == LogSeviyesi.HATA).toList();
+              }
+
+              return ListView.builder(
+                itemCount: logs.length,
+                padding: const EdgeInsets.all(8),
+                itemBuilder: (context, index) {
+                  final log = logs[index];
+                  return Card(
+                    color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: log.renk.withValues(alpha: 0.5), width: 1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(log.ikon, color: log.renk, size: 20),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      log.kaynak,
+                                      style: TextStyle(
+                                        color: log.renk,
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'RobotoMono',
+                                      ),
+                                    ),
+                                    Text(
+                                      DateFormat('HH:mm:ss').format(log.zaman),
+                                      style: TextStyle(
+                                        color: Colors.grey,
+                                        fontSize: 12,
+                                        fontFamily: 'RobotoMono',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  log.mesaj,
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white70 : Colors.black87,
+                                    fontFamily: 'RobotoMono',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
             },
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildFilterChips() {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: Wrap(
-        spacing: 8.0,
-        children: LogSeviyesi.values.map((seviye) {
-          return FilterChip(
-            label: Text(seviye.name),
-            selected: _selectedFilters.contains(seviye),
-            onSelected: (selected) {
-              setState(() {
-                if (selected) {
-                  _selectedFilters.add(seviye);
-                } else {
-                  _selectedFilters.remove(seviye);
-                }
-              });
-            },
-            avatar: Icon(SistemLog(id: '', mesaj: '', zaman: DateTime.now(), seviye: seviye).ikon, size: 18),
-            selectedColor: SistemLog(id: '', mesaj: '', zaman: DateTime.now(), seviye: seviye).renk.withOpacity(0.3),
-            showCheckmark: false,
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildLogTile(SistemLog log) {
-    final theme = Theme.of(context);
-    final timeFormat = DateFormat('HH:mm:ss');
-
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: log.renk.withOpacity(0.7), width: 1),
-      ),
-      child: ListTile(
-        leading: Icon(log.ikon, color: log.renk, size: 30),
-        title: Text(log.mesaj, style: theme.textTheme.bodyLarge),
-        subtitle: Text(
-          '${log.cihazId != null ? '${log.cihazId} - ' : ''}${timeFormat.format(log.zaman)}',
-          style: theme.textTheme.bodySmall,
-        ),
-        trailing: Icon(Icons.chevron_right, color: theme.unselectedWidgetColor),
-        onTap: () {
-          // İleride log detayları gösterilebilir
-        },
-      ),
     );
   }
 }

@@ -1,38 +1,48 @@
 
+// ignore_for_file: constant_identifier_names
+
 import 'package:flutter/material.dart';
 
 enum LogSeviyesi {
-  info,
-  warning,
-  error,
-  success,
+  BILGI,
+  UYARI,
+  HATA,
+  KOMUT_GIDEN,
+  KOMUT_ACK,
+  UNKNOWN
 }
 
 class SistemLog {
   final String id;
   final String mesaj;
-  final DateTime zaman;
+  final int timestamp;
   final LogSeviyesi seviye;
-  final String? cihazId;
+  final String kaynak;
+  final bool okundu;
 
   SistemLog({
     required this.id,
     required this.mesaj,
-    required this.zaman,
+    required this.timestamp,
     required this.seviye,
-    this.cihazId,
+    required this.kaynak,
+    this.okundu = false,
   });
+
+  DateTime get zaman => DateTime.fromMillisecondsSinceEpoch(timestamp);
 
   // Log seviyesine göre renk döndüren yardımcı metot
   Color get renk {
     switch (seviye) {
-      case LogSeviyesi.info:
+      case LogSeviyesi.BILGI:
         return Colors.blue.shade300;
-      case LogSeviyesi.warning:
-        return Colors.orange.shade400;
-      case LogSeviyesi.error:
+      case LogSeviyesi.UYARI:
+        return Colors.yellow.shade400;
+      case LogSeviyesi.HATA:
         return Colors.red.shade400;
-      case LogSeviyesi.success:
+      case LogSeviyesi.KOMUT_GIDEN:
+        return Colors.purple.shade300;
+      case LogSeviyesi.KOMUT_ACK:
         return Colors.green.shade400;
       default:
         return Colors.grey;
@@ -42,34 +52,41 @@ class SistemLog {
     // Log seviyesine göre ikon döndüren yardımcı metot
   IconData get ikon {
     switch (seviye) {
-      case LogSeviyesi.info:
+      case LogSeviyesi.BILGI:
         return Icons.info_outline_rounded;
-      case LogSeviyesi.warning:
+      case LogSeviyesi.UYARI:
         return Icons.warning_amber_rounded;
-      case LogSeviyesi.error:
+      case LogSeviyesi.HATA:
         return Icons.error_outline_rounded;
-      case LogSeviyesi.success:
+      case LogSeviyesi.KOMUT_GIDEN:
+        return Icons.send_rounded;
+      case LogSeviyesi.KOMUT_ACK:
         return Icons.check_circle_outline_rounded;
       default:
-        return Icons.low_priority_rounded;
+        return Icons.help_outline_rounded;
     }
   }
 
 
-  factory SistemLog.fromMap(String id, Map<String, dynamic> map) {
+  factory SistemLog.fromMap(String id, Map<dynamic, dynamic> map) {
     return SistemLog(
       id: id,
       mesaj: map['mesaj'] ?? 'Mesaj yok',
-      zaman: DateTime.tryParse(map['zaman'] ?? '') ?? DateTime.now(),
-      cihazId: map['cihazId'],
-      seviye: _parseLogSeviyesi(map['seviye'] ?? 'info'),
+      timestamp: map['timestamp'] ?? 0,
+      kaynak: map['kaynak'] ?? 'Bilinmiyor',
+      seviye: _parseLogSeviyesi(map['seviye'] ?? 'BILGI'),
+      okundu: map['okundu'] ?? false,
     );
   }
 
   static LogSeviyesi _parseLogSeviyesi(String seviyeStr) {
-    return LogSeviyesi.values.firstWhere(
-      (e) => e.toString().split('.').last == seviyeStr.toLowerCase(),
-      orElse: () => LogSeviyesi.info,
-    );
+    try {
+      return LogSeviyesi.values.firstWhere(
+        (e) => e.name == seviyeStr,
+        orElse: () => LogSeviyesi.UNKNOWN,
+      );
+    } catch (e) {
+      return LogSeviyesi.UNKNOWN;
+    }
   }
 }

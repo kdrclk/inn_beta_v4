@@ -1,0 +1,5 @@
+paho-mqtt
+firebase-admin
+requests
+python-dotenv
+pycryptodome

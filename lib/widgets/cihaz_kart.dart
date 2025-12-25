@@ -1,90 +1,102 @@
 
-import 'package:firebase_database/firebase_database.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:myapp/models/cihaz_model.dart';
 import 'package:myapp/screens/cihaz_detay_screen.dart';
+import 'package:myapp/screens/device_config_screen.dart';
 
-class CihazKart extends StatelessWidget {
-  final String cihazId;
+class CihazKart extends StatefulWidget {
+  final Cihaz cihaz;
 
-  const CihazKart({super.key, required this.cihazId});
+  const CihazKart({super.key, required this.cihaz});
+
+  @override
+  State<CihazKart> createState() => _CihazKartState();
+}
+
+class _CihazKartState extends State<CihazKart> {
+  Timer? _offlineCheckerTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Refresh THIS card every 5 seconds to update "Online/Offline" status
+    // independent of the main list stream.
+    _offlineCheckerTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _offlineCheckerTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Canlı veritabanı yolunu dinle
-    final DatabaseReference cihazRef = FirebaseDatabase.instance.ref('cihazlar_anlik/$cihazId');
+    // This getter checks (now - lastSeen) dynamically on every build
+    final bool isOnline = widget.cihaz.isOnline; 
 
-    return StreamBuilder<DatabaseEvent>(
-      stream: cihazRef.onValue,
-      builder: (context, snapshot) {
-        // Veri beklenirken veya ilk veri gelene kadar bir yükleme göstergesi göster
-        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-          return Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: const SizedBox(
-              height: 150,
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          );
-        }
-
-        // Hata varsa veya veritabanında bu cihaza ait veri yoksa bir mesaj göster
-        if (!snapshot.hasData || snapshot.data?.snapshot.value == null) {
-          return Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: theme.colorScheme.errorContainer,
-            child: SizedBox(
-              height: 150,
-              child: Center(child: Text('Veri okunamadı: $cihazId')),
-            ),
-          );
-        }
-
-        // Veri geldi, Cihaz modeline dönüştür
-        final data = Map<String, dynamic>.from(snapshot.data!.snapshot.value as Map);
-        final Cihaz cihaz = Cihaz.fromMap(cihazId, data);
-        final bool isOnline = cihaz.isOnline;
-
-        // Ana Kart UI'ı
-        return GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => CihazDetayScreen(cihazId: cihaz.id),
-              ),
-            );
-          },
-          child: Card(
-            shadowColor: (isOnline ? theme.colorScheme.tertiary : theme.colorScheme.error).withOpacity(0.4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15.0),
-              side: BorderSide(
-                color: isOnline ? theme.colorScheme.tertiary.withOpacity(0.7) : theme.colorScheme.error.withOpacity(0.7),
-                width: 1,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildKartBaslik(theme, cihaz.ad, isOnline),
-                  const SizedBox(height: 16),
-                  Divider(color: theme.dividerColor, thickness: 0.8),
-                  const SizedBox(height: 12),
-                  _buildSensorGostergeleri(theme, cihaz),
-                ],
-              ),
-            ),
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => CihazDetayScreen(cihazId: widget.cihaz.id),
           ),
         );
       },
+      child: Card(
+        shadowColor: (isOnline ? theme.colorScheme.tertiary : theme.colorScheme.error).withValues(alpha: 0.4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(15.0),
+          side: BorderSide(
+            color: isOnline ? theme.colorScheme.tertiary.withValues(alpha: 0.7) : theme.colorScheme.error.withValues(alpha: 0.7),
+            width: 1,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildKartBaslik(theme, widget.cihaz.ad, isOnline),
+              const SizedBox(height: 16),
+              Divider(color: theme.dividerColor, thickness: 0.8),
+              const SizedBox(height: 12),
+              _buildSensorGostergeleri(theme, widget.cihaz),
+              const SizedBox(height: 16),
+              // Mini Status Icons
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildMiniIcon(theme, Icons.wifi, isOnline ? Colors.green : Colors.grey, isOnline ? 'Online' : 'Off'),
+                     _buildMiniIcon(
+                      theme, 
+                      Icons.toggle_on, 
+                      (widget.cihaz.durum == 'ACIK') ? Colors.green : ((widget.cihaz.durum == 'HATA') ? Colors.red : Colors.grey),
+                      widget.cihaz.durum
+                    ),
+                    _buildMiniIcon(theme, Icons.signal_cellular_alt, _getSignalColor(widget.cihaz.rssi), '${widget.cihaz.rssi}dB'),
+                    _buildMiniIcon(theme, Icons.access_time, Colors.orange, '${widget.cihaz.sonGuncelleme.hour}:${widget.cihaz.sonGuncelleme.minute}'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  // Kart başlığını oluşturan yardımcı metot
   Widget _buildKartBaslik(ThemeData theme, String cihazAd, bool isOnline) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -113,26 +125,40 @@ class CihazKart extends StatelessWidget {
             ),
           ],
         ),
+        IconButton(
+          icon: const Icon(Icons.settings, size: 20),
+          color: theme.colorScheme.onSurfaceVariant,
+          tooltip: 'Ayarlar',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => DeviceConfigScreen(device: widget.cihaz),
+              ),
+            );
+          },
+        ),
       ],
     );
   }
 
-  // Sensör göstergelerini (Sıcaklık, Nem) içeren satırı oluşturan yardımcı metot
   Widget _buildSensorGostergeleri(ThemeData theme, Cihaz cihaz) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
         _buildSensorGosterge(
           icon: Icons.thermostat,
-          deger: '${cihaz.sicaklik.toStringAsFixed(1)} °C',
-          label: 'Sıcaklık',
+          deger: cihaz.degerBirincil.toStringAsFixed(1),
+          label: 'Değer 1',
           theme: theme,
           color: theme.colorScheme.primary,
         ),
         _buildSensorGosterge(
           icon: Icons.water_drop_outlined,
-          deger: '${cihaz.nem.toStringAsFixed(1)} %',
-          label: 'Nem Oranı',
+          deger: cihaz.degerIkincil.toStringAsFixed(1),
+          label: 'Değer 2',
           theme: theme,
           color: theme.colorScheme.secondary,
         ),
@@ -140,7 +166,6 @@ class CihazKart extends StatelessWidget {
     );
   }
 
-  // Tek bir sensör göstergesi oluşturan yardımcı metot
   Widget _buildSensorGosterge({
     required IconData icon,
     required String deger,
@@ -150,14 +175,26 @@ class CihazKart extends StatelessWidget {
   }) {
     return Column(
       children: [
-        Icon(icon, color: color, size: 28),
-        const SizedBox(height: 8),
-        Text(
-          deger,
-          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-        ),
+        Icon(icon, size: 28, color: color),
         const SizedBox(height: 4),
+        Text(deger, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
         Text(label, style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+
+  Color _getSignalColor(int rssi) {
+    if (rssi > -70) return Colors.green;
+    if (rssi > -90) return Colors.orange;
+    return Colors.red;
+  }
+
+  Widget _buildMiniIcon(ThemeData theme, IconData icon, Color color, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 4),
+        Text(text, style: theme.textTheme.bodySmall?.copyWith(fontSize: 10, fontWeight: FontWeight.bold)),
       ],
     );
   }

@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:myapp/screens/tabs/home_tab.dart';
 import 'package:myapp/screens/tabs/log_tab.dart';
 import 'package:myapp/screens/tabs/settings_tab.dart';
+import 'package:myapp/screens/node_dashboard.dart';
+import 'package:myapp/screens/node_dashboard.dart';
+import 'package:myapp/screens/device_config_screen.dart';
 import 'package:myapp/theme/app_theme.dart';
+import 'package:myapp/widgets/connection_status_icon.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -17,7 +21,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   static final List<Widget> _widgetOptions = <Widget>[
     const HomeTab(),
-    const LogTab(), // Yeni sekme eklendi
+    const LogTab(),
     const SettingsTab(),
   ];
 
@@ -34,12 +38,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('IIoT Cihaz Paneli'),
-        // Geçmiş loglar butonu kaldırıldı, çünkü artık bir sekme var.
+        actions: [
+          const ConnectionStatusIcon(),
+          IconButton(
+            icon: const Icon(Icons.hub_rounded),
+            tooltip: 'Node Yönetimi',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const NodeDashboardScreen()),
+              );
+            },
+          ),
+        ],
       ),
       body: IndexedStack(
         index: _selectedIndex,
         children: _widgetOptions,
       ),
+      floatingActionButton: _selectedIndex == 0 
+        ? FloatingActionButton.extended(
+            onPressed: () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const DeviceConfigScreen()));
+            },
+            label: const Text('Cihaz Ekle'),
+            icon: const Icon(Icons.add_circle_outline),
+          ) 
+        : null,
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(
@@ -48,7 +73,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.history_rounded),
-            label: 'Loglar', // Yeni sekme butonu
+            label: 'Loglar',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.settings_rounded),

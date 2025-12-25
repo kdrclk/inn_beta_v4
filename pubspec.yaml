@@ -19,6 +19,12 @@ dependencies:
   google_fonts: ^6.2.1
   provider: ^6.1.5+1
   syncfusion_flutter_gauges: ^31.2.16
+  firebase_auth: ^5.7.0
+  flutter_local_notifications: ^19.5.0
+  fl_chart: ^1.1.1
+  flutter_animate: ^4.5.2
+  mqtt_client: ^10.11.1
+  rxdart: ^0.28.0
 
 dev_dependencies:
   flutter_test:
